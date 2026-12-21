@@ -5,20 +5,25 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 jobs:
   livecheck:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     outputs:
       casks: ${{ steps.outdated.outputs.casks }}
       has-updates: ${{ steps.outdated.outputs.has-updates }}
     steps:
       - name: Set up Homebrew
         id: set-up-homebrew
-        uses: Homebrew/actions/setup-homebrew@main
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # main
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -41,6 +46,10 @@ jobs:
     needs: livecheck
     if: needs.livecheck.outputs.has-updates == 'true'
     runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
@@ -48,12 +57,12 @@ jobs:
     steps:
       - name: Set up Homebrew
         id: set-up-homebrew
-        uses: Homebrew/actions/setup-homebrew@main
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # main
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Cache Homebrew Bundler RubyGems
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.set-up-homebrew.outputs.gems-path }}
           key: ${{ runner.os }}-rubygems-${{ steps.set-up-homebrew.outputs.gems-hash }}
@@ -63,14 +72,17 @@ jobs:
         run: brew install-bundler-gems
 
       - name: Configure Git
-        uses: Homebrew/actions/git-user-config@main
+        uses: Homebrew/actions/git-user-config@adc387859055a3361ce97cd8b835d79563269a3f # main
 
       - name: Open update pull request
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # livecheck output comes from upstream sites; pass it through env, not into the script.
+          VERSION: ${{ matrix.update.version }}
+          CASK: ${{ github.repository }}/${{ matrix.update.cask }}
         run: |
           brew bump-cask-pr \
             --no-browse \
             --no-fork \
-            --version "${{ matrix.update.version }}" \
-            "${{ github.repository }}/${{ matrix.update.cask }}"
+            --version "$VERSION" \
+            "$CASK"
