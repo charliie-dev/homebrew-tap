@@ -24,7 +24,7 @@ jobs:
 
       # The tap has no mise.toml, so mise installs arbitre for this job only.
       - name: Install arbitre
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           install_args: github:jdx/arbitre@3.1.0
           cache: false
